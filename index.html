@@ -1196,6 +1196,13 @@
         { dayName: 'Saturday', dayHi: 'शनिवार', itemId: 'double_bread_omelette', discount: 5, chefNote: 'Weekend favorite Double Bread Omelette — ₹5 off!', chefNoteHi: 'शनिवार डबल ब्रेड ऑमलेट — ₹5 की छूट!' }
       ];
 
+      function getLocalDateKey(date = new Date()) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
       function getTodaysSpecial() {
         const dayIndex = new Date().getDay();
         const spec = DAILY_SPECIALS_BY_DAY[dayIndex] || DAILY_SPECIALS_BY_DAY[0];
@@ -1204,9 +1211,39 @@
         return { ...spec, item, specialPrice: Math.max(1, item.price - spec.discount) };
       }
 
+      function getDailyClassicSpecial() {
+        const dayIndex = new Date().getDay();
+        const spec = DAILY_SPECIALS_BY_DAY[dayIndex] || DAILY_SPECIALS_BY_DAY[0];
+        const classicPool = MENU_ITEMS.filter(
+          (item) => item.category === 'classics' && item.id !== (spec && spec.itemId)
+        );
+        if (classicPool.length === 0) return null;
+        const dateKey = getLocalDateKey();
+        let hash = 2166136261;
+        for (let i = 0; i < dateKey.length; i++) {
+          hash ^= dateKey.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        const pickedIndex = (hash >>> 0) % classicPool.length;
+        const item = classicPool[pickedIndex];
+        const specialPrice = Math.max(1, Math.round(item.price * 0.9));
+        const discount = Math.max(1, item.price - specialPrice);
+        return {
+          type: 'classic10',
+          itemId: item.id,
+          item,
+          discountPercent: 10,
+          discount,
+          specialPrice,
+          dateKey
+        };
+      }
+
       function getEffectivePrice(item) {
         const special = getTodaysSpecial();
         if (special && special.itemId === item.id) return special.specialPrice;
+        const classicSpecial = getDailyClassicSpecial();
+        if (classicSpecial && classicSpecial.itemId === item.id) return classicSpecial.specialPrice;
         return item.price;
       }
 
@@ -1483,7 +1520,7 @@
       }
 
       function getCartTotals(fulfillmentMode) {
-        let totalItems = 0, subtotal = 0;
+        let totalItems = 0, subtotal = 0, savings = 0;
         const lines = [];
         for (const [id, qty] of Object.entries(cart)) {
           const item = itemById[id];
@@ -1491,13 +1528,14 @@
             const unitPrice = getEffectivePrice(item);
             totalItems += qty;
             subtotal += unitPrice * qty;
+            savings += Math.max(0, item.price - unitPrice) * qty;
             lines.push({ item, qty, unitPrice, lineTotal: unitPrice * qty });
           }
         }
         const isSelfPickup = isSelfPickupMode(fulfillmentMode);
         const packingFee = totalItems === 0 || isSelfPickup ? 0 : PACKING_FEE;
         const deliveryFee = totalItems === 0 || isSelfPickup || subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
-        return { totalItems, subtotal, packingFee, deliveryFee, total: subtotal + packingFee + deliveryFee, remainingForFree: Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal), lines };
+        return { totalItems, subtotal, savings, packingFee, deliveryFee, total: subtotal + packingFee + deliveryFee, remainingForFree: Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal), lines };
       }
 
       function updateCart(id, delta) {
@@ -1566,7 +1604,11 @@
         const comboLabel = item.comboBadge ? t(item.comboBadge, item.comboBadgeHi) : '';
 
         const popularBadge = getPopularityBadgeHtml(item.id);
-        const specialBadge = isSpecial ? `<span class="badge badge-combo">${t("⭐ TODAY'S SPECIAL", '⭐ आज का स्पेशल')}</span>` : '';
+        const classicSpecial = getDailyClassicSpecial();
+        const isClassic10Special = classicSpecial && classicSpecial.itemId === item.id;
+        const specialBadge = isSpecial
+          ? `<span class="badge badge-combo">${isClassic10Special ? t('⭐ 10% OFF SPECIAL', '⭐ 10% छूट स्पेशल') : t("⭐ TODAY'S SPECIAL", '⭐ आज का स्पेशल')}</span>`
+          : '';
         const comboBadge = comboLabel ? `<span class="badge ${effectivePrice >= FREE_DELIVERY_THRESHOLD ? 'badge-free' : 'badge-combo'}">${escapeHtml(comboLabel)}</span>` : '';
         const tagBadges = item.tags.map((tg) => `<span class="badge ${getBadgeClass(tg)}">${escapeHtml(translateTag(tg))}</span>`).join('');
 
@@ -1795,18 +1837,11 @@
           : t(`Add ₹${remainingForFree} for FREE Delivery (or Free Stall Pickup)`, `फ़्री डिलीवरी के लिए ₹${remainingForFree} और जोड़ें`);
       }
 
-      function renderDailySpecial() {
-        const container = document.getElementById('home-daily-special-section');
-        if (!container) return;
-        const special = getTodaysSpecial();
-        if (!special) { container.innerHTML = ''; return; }
-        const { item, dayName, dayHi, discount, specialPrice, chefNote, chefNoteHi } = special;
+      function buildDailySpecialCardHtml(item, badgePillHtml, savePillHtml, specialPrice, extraMarginTop) {
         const qty = cart[item.id] || 0;
         const itemName = t(item.name, item.nameHi);
         const itemDesc = t(item.desc, item.descHi);
         const itemIncludes = t(item.includes, item.includesHi);
-        const displayDay = t(dayName, dayHi);
-        const displayNote = t(chefNote, chefNoteHi);
         const popularBadge = getPopularityBadgeHtml(item.id);
         const tagBadges = item.tags.map((tg) => `<span class="badge ${getBadgeClass(tg)}">${escapeHtml(translateTag(tg))}</span>`).join('');
 
@@ -1824,18 +1859,11 @@
                </span>
              </button>`;
 
-        container.innerHTML = `
-          <div class="section-header" style="margin-bottom:7px;">
-            <div>
-              <span class="section-eyebrow">${t("Chef's Daily Specials", 'शेफ़ का डेली स्पेशल')}</span>
-              <h2 class="section-title">${escapeHtml(displayDay)} ${t('Special Deal', 'का ख़ास ऑफ़र')}</h2>
-              <p class="section-subtitle">${escapeHtml(displayNote)}</p>
-            </div>
-          </div>
-          <article class="daily-special-card tilt-surface ${qty > 0 ? 'in-cart' : ''}">
+        return `
+          <article class="daily-special-card tilt-surface ${qty > 0 ? 'in-cart' : ''}"${extraMarginTop ? ' style="margin-top:9px;"' : ''}>
             <div class="daily-special-top">
-              <span class="daily-special-pill">👨‍🍳 ${t("Chef's Pick", 'शेफ़ पिक')} • ${escapeHtml(displayDay)}</span>
-              <span class="daily-save-pill">${t(`Save ₹${discount} Today`, `आज ₹${discount} बचाएं`)}</span>
+              <span class="daily-special-pill">${badgePillHtml}</span>
+              <span class="daily-save-pill">${savePillHtml}</span>
             </div>
             <div class="daily-special-body">
               <div class="menu-card-left">
@@ -1857,6 +1885,49 @@
               <div>${actionHtml}</div>
             </div>
           </article>
+        `;
+      }
+
+      function renderDailySpecial() {
+        const container = document.getElementById('home-daily-special-section');
+        if (!container) return;
+        const special = getTodaysSpecial();
+        const classicSpecial = getDailyClassicSpecial();
+        if (!special && !classicSpecial) { container.innerHTML = ''; return; }
+
+        const displayDay = special ? t(special.dayName, special.dayHi) : '';
+        const displayNote = special ? t(special.chefNote, special.chefNoteHi) : '';
+
+        const mainCardHtml = special
+          ? buildDailySpecialCardHtml(
+              special.item,
+              `👨‍🍳 ${t("Chef's Pick", 'शेफ़ पिक')} • ${escapeHtml(displayDay)}`,
+              t(`Save ₹${special.discount} Today`, `आज ₹${special.discount} बचाएं`),
+              special.specialPrice,
+              false
+            )
+          : '';
+
+        const classicCardHtml = classicSpecial
+          ? buildDailySpecialCardHtml(
+              classicSpecial.item,
+              `🎲 ${t('Daily 10% Classic Pick', 'डेली 10% क्लासिक पिक')}`,
+              t(`10% OFF • Save ₹${classicSpecial.discount}`, `10% छूट • ₹${classicSpecial.discount} बचाएं`),
+              classicSpecial.specialPrice,
+              Boolean(special)
+            )
+          : '';
+
+        container.innerHTML = `
+          <div class="section-header" style="margin-bottom:7px;">
+            <div>
+              <span class="section-eyebrow">${t("Chef's Daily Specials", 'शेफ़ का डेली स्पेशल')}</span>
+              <h2 class="section-title">${escapeHtml(displayDay)} ${t('Special Deals', 'के ख़ास ऑफ़र')}</h2>
+              <p class="section-subtitle">${escapeHtml(displayNote)} ${classicSpecial ? escapeHtml(t('+ 10% Off on a random Classic dish daily!', '+ रोज़ 1 क्लासिक आइटम पर 10% छूट!')) : ''}</p>
+            </div>
+          </div>
+          ${mainCardHtml}
+          ${classicCardHtml}
         `;
       }
 
@@ -2009,13 +2080,18 @@
         const totals = getCartTotals(mode);
         if (totals.totalItems === 0) { closeCheckoutModal(); return; }
 
+        const classicSpecial = getDailyClassicSpecial();
         document.getElementById('checkout-items-list').innerHTML = totals.lines.map(({ item, qty, unitPrice, lineTotal }) => {
           const nm = t(item.name, item.nameHi);
+          const isClassic10 = classicSpecial && classicSpecial.itemId === item.id;
+          const discountNote = unitPrice < item.price
+            ? (isClassic10 ? t(' (10% Off Special)', ' (10% छूट स्पेशल)') : t(' (Daily Special)', ' (डेली स्पेशल)'))
+            : '';
           return `
             <div class="bill-item-row">
               <div style="flex:1;min-width:0;">
                 <strong style="display:block;font-size:0.78rem;">${escapeHtml(nm)}</strong>
-                <span style="font-size:0.68rem;color:var(--text-muted);">₹${unitPrice} ${t('each', 'प्रत्येक')}${unitPrice < item.price ? t(' (Daily Special)', ' (डेली स्पेशल)') : ''}</span>
+                <span style="font-size:0.68rem;color:var(--text-muted);">₹${unitPrice} ${t('each', 'प्रत्येक')}${discountNote}</span>
               </div>
               <div class="mini-stepper">
                 <button type="button" data-step-id="${item.id}" data-delta="-1" aria-label="Remove one ${escapeHtml(nm)}">−</button>
@@ -2027,7 +2103,9 @@
           `;
         }).join('');
 
-        document.getElementById('bill-subtotal').textContent = '₹' + totals.subtotal;
+        document.getElementById('bill-subtotal').textContent = totals.savings > 0
+          ? `₹${totals.subtotal} (${t('Saved ₹', 'बचत ₹')}${totals.savings})`
+          : '₹' + totals.subtotal;
         document.getElementById('bill-packing-label').textContent = isSelfPickup
           ? t('Packing Charge (Self Pickup)', 'पैकिंग चार्ज (सेल्फ़ पिकअप)')
           : t('Foil Packing (Box, Spoon & Chutney)', 'फ़ॉइल पैकिंग (बॉक्स, चम्मच व चटनी)');
