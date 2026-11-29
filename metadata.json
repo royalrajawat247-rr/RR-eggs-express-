@@ -1,0 +1,6 @@
+{
+  "name": "RR Egg Express",
+  "description": "100% Hygienic, Fresh & Hot Egg Delicacies Delivered in 15 Mins in Vibhuti Khand, Gomti Nagar, Lucknow — Powered by RR Tech Labs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
