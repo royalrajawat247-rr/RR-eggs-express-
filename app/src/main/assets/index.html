@@ -372,11 +372,33 @@
     .tracking-status-card { background: linear-gradient(135deg, var(--green-soft) 0%, var(--bg-page) 100%); border: 1px solid var(--green-border); border-radius: var(--radius-md); padding: 11px; margin-bottom: 10px; }
     .tracking-bar-track { width: 100%; height: 7px; border-radius: var(--radius-pill); background: var(--bg-subtle); border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px; }
     .tracking-bar-fill { height: 100%; width: 18%; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--green) 0%, var(--gold) 100%); transition: width 0.65s ease; }
-    .tracking-step { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 9px; opacity: 0.45; }
+    .tracking-step { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 9px; opacity: 0.45; transition: opacity 0.25s ease; }
     .tracking-step.done, .tracking-step.current { opacity: 1; }
-    .step-node { width: 26px; height: 26px; border-radius: 50%; background: var(--bg-subtle); border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.74rem; font-weight: 800; flex-shrink: 0; }
+    .step-node { position: relative; width: 26px; height: 26px; border-radius: 50%; background: var(--bg-subtle); border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.74rem; font-weight: 800; flex-shrink: 0; transition: background-color 0.24s ease, border-color 0.24s ease, color 0.24s ease; }
     .tracking-step.done .step-node { background: var(--green); border-color: var(--green); color: #FFFFFF; }
     .tracking-step.current .step-node { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-dark); }
+    .step-check-svg { display: none; width: 14px; height: 14px; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+    .tracking-step.prep-confirmed .step-node { background: var(--green); border-color: var(--green); color: #FFFFFF; }
+    .tracking-step.prep-confirmed .step-num { display: none; }
+    .tracking-step.prep-confirmed .step-check-svg { display: block; animation: prepCheckScale 0.44s cubic-bezier(0.22, 1.35, 0.36, 1) forwards; }
+    .tracking-step.prep-confirmed .step-node::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--green); opacity: 0; pointer-events: none; animation: prepRingPulse 0.75s ease-out forwards; }
+    .prep-success-pill { display: none; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--green-soft); border: 1px solid var(--green-border); color: var(--green); font-family: var(--font-display); font-size: 0.68rem; font-weight: 800; width: fit-content; }
+    .prep-success-pill.visible { display: inline-flex; animation: prepCheckScale 0.42s cubic-bezier(0.22, 1.35, 0.36, 1) forwards; }
+    .prep-success-pill svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; fill: none; flex-shrink: 0; }
+    @keyframes prepCheckScale {
+      0% { opacity: 0; transform: scale(0.42); }
+      65% { opacity: 1; transform: scale(1.14); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes prepRingPulse {
+      0% { opacity: 0.65; transform: scale(0.85); }
+      100% { opacity: 0; transform: scale(1.42); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tracking-step.prep-confirmed .step-check-svg,
+      .tracking-step.prep-confirmed .step-node::after,
+      .prep-success-pill.visible { animation: none; }
+    }
     .toast-container { position: fixed; top: 56px; left: 50%; transform: translateX(-50%) translateY(-12px); z-index: 95; background: var(--toast-bg); color: var(--toast-text); border-radius: 10px; min-width: 210px; max-width: 92vw; overflow: hidden; box-shadow: var(--shadow-float); opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; }
     .toast-container.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     .toast-body { display: flex; align-items: center; gap: 7px; padding: 8px 13px; font-size: 0.78rem; font-weight: 600; }
@@ -570,14 +592,6 @@
         <div class="container">
           <div id="home-live-stall-update" class="live-update-card" aria-live="polite"></div>
 
-          <div id="home-reorder-banner" class="reorder-banner" aria-live="polite">
-            <div class="reorder-info">
-              <strong data-en="Order your usual in 1 tap" data-hi="अपना पिछला ऑर्डर 1 टैप में दोहराएं">Order your usual in 1 tap</strong>
-              <span id="home-reorder-summary"></span>
-            </div>
-            <button type="button" class="btn-reorder" data-action="reorder-last" data-en="↻ Reorder Last" data-hi="↻ फिर से ऑर्डर">↻ Reorder Last</button>
-          </div>
-
           <div id="home-delivery-meter" class="delivery-meter-card"></div>
 
           <div id="home-daily-special-section" aria-label="Chef's Daily Specials"></div>
@@ -606,14 +620,6 @@
               <h2 id="menu-heading" class="section-title" data-en="Fresh Egg Menu &amp; Combos" data-hi="ताज़ा एग मेनू और कॉम्बो">Fresh Egg Menu &amp; Combos</h2>
               <p class="section-subtitle" data-en="Prepared fresh to order with clean gloves, Amul Butter &amp; green chutney." data-hi="ग्लव्स, अमूल बटर और ताज़ी हरी चटनी के साथ गरमा-गरम तैयार।">Prepared fresh to order with clean gloves, Amul Butter &amp; green chutney.</p>
             </div>
-          </div>
-
-          <div id="menu-reorder-banner" class="reorder-banner" aria-live="polite">
-            <div class="reorder-info">
-              <strong data-en="Repeat your previous order" data-hi="पिछला ऑर्डर दोहराएं">Repeat your previous order</strong>
-              <span id="menu-reorder-summary"></span>
-            </div>
-            <button type="button" class="btn-reorder" data-action="reorder-last" data-en="↻ Reorder Last" data-hi="↻ फिर से ऑर्डर">↻ Reorder Last</button>
           </div>
 
           <div id="menu-delivery-meter" class="delivery-meter-card"></div>
@@ -950,7 +956,7 @@
 
           <div class="form-group">
             <label class="form-label" data-en="Payment Mode *" data-hi="पेमेंट मोड *">Payment Mode *</label>
-            <div class="toggle-grid">
+            <div class="toggle-grid" style="grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));">
               <label class="toggle-opt">
                 <input type="radio" name="payment" value="UPI on Delivery" checked />
                 <span class="toggle-opt-card" data-en="📱 UPI on Delivery" data-hi="📱 डिलीवरी पर UPI">📱 UPI on Delivery</span>
@@ -959,16 +965,37 @@
                 <input type="radio" name="payment" value="Cash on Delivery" />
                 <span class="toggle-opt-card" data-en="💵 Cash on Delivery" data-hi="💵 कैश ऑन डिलीवरी">💵 Cash on Delivery</span>
               </label>
+              <label class="toggle-opt">
+                <input type="radio" name="payment" value="Pay Online Now" />
+                <span class="toggle-opt-card" data-en="💳 Pay Online Now (UPI/QR)" data-hi="💳 ऑनलाइन पेमेंट (UPI/QR)">💳 Pay Online Now (UPI/QR)</span>
+              </label>
+            </div>
+            <div id="online-upi-box" style="display:none; margin-top:10px; background:var(--bg-subtle); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px; text-align:center;">
+              <div style="font-size:0.78rem; font-weight:800; margin-bottom:5px; color:var(--text-primary);">📱 Scan & Pay via UPI (PhonePe / GPay / Paytm)</div>
+              <div style="font-size:0.7rem; color:var(--text-secondary); margin-bottom:8px;">UPI ID: <strong id="upi-id-text">9555297402-2@axl</strong> <button type="button" id="copy-upi-btn" style="background:var(--bg-surface); border:1px solid var(--border); border-radius:4px; padding:2px 7px; font-size:0.65rem; font-weight:700; cursor:pointer; margin-left:4px;" data-en="Copy UPI ID" data-hi="UPI ID कॉपी करें">Copy UPI ID</button></div>
+              <div style="background:#FFF; padding:8px; border-radius:8px; display:inline-block; border:1px solid var(--border); margin-bottom:8px;">
+                <img id="dynamic-qr-img" src="" alt="UPI QR Code" style="width:145px; height:145px; display:block; margin:0 auto;" />
+              </div>
+              <div style="margin-bottom:8px;">
+                <a id="upi-intent-link" href="#" target="_blank" class="btn-primary" style="display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:6px 14px; font-size:0.74rem; text-decoration:none;" data-en="🚀 Pay via PhonePe / GPay / Paytm App" data-hi="🚀 PhonePe / GPay / Paytm ऐप से भुगतान करें">🚀 Pay via PhonePe / GPay / Paytm App</a>
+              </div>
+              <label style="display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:0.72rem; font-weight:700; cursor:pointer; color:var(--text-primary);">
+                <input type="checkbox" id="online-paid-check" />
+                <span data-en="I have paid online (will send screenshot on WhatsApp)" data-hi="मैंने ऑनलाइन पेमेंट कर दिया है (WhatsApp पर स्क्रीनशॉट भेजूंगा)">I have paid online (will send screenshot on WhatsApp)</span>
+              </label>
             </div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="customer-note" data-en="Cooking Note (Optional)" data-hi="खाना बनाने का नोट (वैकल्पिक)">Cooking Note (Optional)</label>
-            <input type="text" id="customer-note" class="form-input" maxlength="140" data-placeholder-en="e.g., Extra spicy, Less onion, Pack green chutney separate" data-placeholder-hi="जैसे: ज़्यादा तीखा, कम प्याज़, हरी चटनी अलग पैक करें" placeholder="e.g., Extra spicy, Less onion, Pack green chutney separate" />
+            <input type="text" id="customer-note" class="form-input" maxlength="140" data-placeholder-en="e.g., Extra spicy, No onion, Well done" data-placeholder-hi="जैसे: ज़्यादा तीखा, बिना प्याज़, अच्छी तरह पकाएं" placeholder="e.g., Extra spicy, No onion, Well done" />
             <div class="preset-chips">
               <button type="button" class="preset-chip note-chip" data-note="Extra spicy" data-en="+ Extra spicy" data-hi="+ ज़्यादा तीखा">+ Extra spicy</button>
-              <button type="button" class="preset-chip note-chip" data-note="Less onion" data-en="+ Less onion" data-hi="+ कम प्याज़">+ Less onion</button>
-              <button type="button" class="preset-chip note-chip note-chip-chutney" data-note="Pack green chutney separate" data-en="+ Green chutney separate" data-hi="+ हरी चटनी अलग">+ Green chutney separate</button>
+              <button type="button" class="preset-chip note-chip" data-note="No onion" data-en="+ No onion" data-hi="+ बिना प्याज़">+ No onion</button>
+              <button type="button" class="preset-chip note-chip" data-note="Well done" data-en="+ Well done" data-hi="+ अच्छी तरह पकाएं">+ Well done</button>
+              <button type="button" class="preset-chip note-chip" data-note="Less oil" data-en="+ Less oil" data-hi="+ कम तेल">+ Less oil</button>
+              <button type="button" class="preset-chip note-chip" data-note="Extra butter" data-en="+ Extra butter" data-hi="+ एक्स्ट्रा बटर">+ Extra butter</button>
+              <button type="button" class="preset-chip note-chip" data-note="Pack green chutney separate" data-en="+ Chutney separate" data-hi="+ चटनी अलग">+ Chutney separate</button>
             </div>
           </div>
 
@@ -988,6 +1015,10 @@
           </div>
           <h3 id="tracking-headline" style="font-size:0.96rem;font-weight:800;margin-bottom:2px;">Order Sent to Stall</h3>
           <p id="tracking-subline" style="font-size:0.74rem;color:var(--text-secondary);">Tap Send in WhatsApp so our tawa chef starts immediately.</p>
+          <div id="tracking-prep-badge" class="prep-success-pill" aria-live="polite">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <span id="tracking-prep-badge-text" data-en="Preparing Fresh Confirmed" data-hi="ताज़ा तैयारी शुरू हो गई">Preparing Fresh Confirmed</span>
+          </div>
         </div>
 
         <div class="tracking-bar-track">
@@ -1002,7 +1033,10 @@
           </div>
         </div>
         <div class="tracking-step" id="step-preparing">
-          <div class="step-node">2</div>
+          <div class="step-node">
+            <span class="step-num">2</span>
+            <svg class="step-check-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          </div>
           <div>
             <strong style="font-size:0.82rem;display:block;" data-en="Preparing Fresh" data-hi="ताज़ा बन रहा है">Preparing Fresh</strong>
             <span style="font-size:0.7rem;color:var(--text-muted);" data-en="Cooking hot with farm eggs &amp; Amul Butter" data-hi="फ़ार्म अंडे और अमूल बटर से गरमा-गरम तैयारी">Cooking hot with farm eggs &amp; Amul Butter</span>
@@ -1131,13 +1165,12 @@
       const DELIVERY_FEE = 10;
 
       const STORAGE_KEYS = {
-        theme: 'rr_egg_theme_v4',
-        lang: 'rr_egg_lang_v4',
-        cart: 'rr_egg_cart_v4',
-        lastOrder: 'rr_egg_last_order_v4',
-        pendingOfflineOrder: 'rr_egg_pending_offline_order_v4',
-        customer: 'rr_egg_customer_v4',
-        reviews: 'rr_egg_honest_reviews_v4'
+        theme: 'rr_egg_theme_v5',
+        lang: 'rr_egg_lang_v5',
+        cart: 'rr_egg_cart_v5',
+        pendingOfflineOrder: 'rr_egg_pending_offline_order_v5',
+        customer: 'rr_egg_customer_v5',
+        reviews: 'rr_egg_honest_reviews_v5'
       };
 
       const PHOTOS = {
@@ -1250,7 +1283,6 @@
       let currentLang = loadJson(STORAGE_KEYS.lang, 'en') === 'hi' ? 'hi' : 'en';
       let currentTheme = loadJson(STORAGE_KEYS.theme, 'light');
       let cart = loadJson(STORAGE_KEYS.cart, {});
-      let lastOrder = loadJson(STORAGE_KEYS.lastOrder, null);
       let pendingOfflineOrder = loadJson(STORAGE_KEYS.pendingOfflineOrder, null);
       let reviews = loadJson(STORAGE_KEYS.reviews, []);
       let activeFilter = 'all';
@@ -1828,8 +1860,13 @@
         const subEl = document.getElementById('cart-bar-subtext');
         const { totalItems, subtotal, remainingForFree } = getCartTotals('Parcel / Office Delivery');
 
-        if (totalItems === 0) { bar.classList.remove('visible'); return; }
+        if (totalItems === 0) {
+          bar.classList.remove('visible');
+          document.body.classList.remove('has-sticky-cart');
+          return;
+        }
         bar.classList.add('visible');
+        document.body.classList.add('has-sticky-cart');
         const unitLabel = currentLang === 'hi' ? 'आइटम' : (totalItems === 1 ? 'item' : 'items');
         sumEl.textContent = `${totalItems} ${unitLabel} • ₹${subtotal}`;
         subEl.textContent = remainingForFree === 0
@@ -2214,8 +2251,12 @@
           const fill = document.getElementById('tracking-bar-fill');
           const head = document.getElementById('tracking-headline');
           const sub = document.getElementById('tracking-subline');
+          const prepBadge = document.getElementById('tracking-prep-badge');
+          const prepBadgeText = document.getElementById('tracking-prep-badge-text');
 
           [s1, s2, s3].forEach((el) => el.classList.remove('done', 'current'));
+          s2.classList.remove('prep-confirmed');
+          if (prepBadge) prepBadge.classList.remove('visible');
 
           if (isOfflineCached) {
             s1.classList.add('current');
@@ -2230,15 +2271,23 @@
             head.textContent = t('Order Sent on WhatsApp', 'WhatsApp पर ऑर्डर भेजा गया');
             sub.textContent = t('Tap Send in WhatsApp so our tawa chef starts.', 'तवा शेफ़ को शुरू करने के लिए WhatsApp में Send दबाएं।');
           } else if (stage === 2) {
-            s1.classList.add('done'); s2.classList.add('current'); fill.style.width = '64%';
+            s1.classList.add('done'); s2.classList.add('current', 'prep-confirmed'); fill.style.width = '64%';
             head.textContent = t('Preparing Fresh on Clean Tawa', 'साफ़ तवे पर गरमा-गरम बन रहा है');
             sub.textContent = t('Cracking fresh farm eggs with real Amul Butter & gloves.', 'ताज़ा फ़ार्म अंडे और असली अमूल बटर के साथ तैयार हो रहा है।');
+            if (prepBadge && prepBadgeText) {
+              prepBadgeText.textContent = t('Preparing Fresh Confirmed', 'ताज़ा तैयारी शुरू हो गई');
+              prepBadge.classList.add('visible');
+            }
           } else {
-            s1.classList.add('done'); s2.classList.add('done'); s3.classList.add('current'); fill.style.width = '100%';
+            s1.classList.add('done'); s2.classList.add('done', 'prep-confirmed'); s3.classList.add('current'); fill.style.width = '100%';
             head.textContent = isSelfPickup ? t('Ready for Pickup at Stall!', 'स्टॉल पर पिकअप तैयार!') : t('Out for Delivery!', 'डिलीवरी के लिए निकल चुका है!');
             sub.textContent = isSelfPickup
               ? t('Your hot egg order is ready for pickup at our Vibhuti Khand stall.', 'आपका गरम ऑर्डर हमारे विभूति खंड स्टॉल पर पिकअप के लिए तैयार है।')
               : t('Foil-packed order is heading toward your Vibhuti Khand location.', 'फ़ॉइल-पैक ऑर्डर आपके ऑफ़िस/गेट की ओर आ रहा है।');
+            if (prepBadge && prepBadgeText) {
+              prepBadgeText.textContent = t('Freshly Prepared ✓', 'गरमा-गरम तैयार ✓');
+              prepBadge.classList.add('visible');
+            }
           }
         };
 
@@ -2259,11 +2308,16 @@
         document.getElementById('checkout-modal-subtitle').textContent = t('Freshly cooked after you confirm on WhatsApp', 'WhatsApp पर कन्फ़र्म करते ही ताज़ा बनेगा');
         document.getElementById('checkout-error').classList.remove('visible');
 
-        const savedCustomer = loadJson(STORAGE_KEYS.customer, null);
-        if (savedCustomer) {
-          if (savedCustomer.name && !document.getElementById('customer-name').value) document.getElementById('customer-name').value = savedCustomer.name;
-          if (savedCustomer.address && !document.getElementById('customer-address').value) document.getElementById('customer-address').value = savedCustomer.address;
-        }
+        const nameInput = document.getElementById('customer-name');
+        const addressInput = document.getElementById('customer-address');
+        const noteInput = document.getElementById('customer-note');
+        if (nameInput) nameInput.value = '';
+        if (addressInput) addressInput.value = '';
+        if (noteInput) noteInput.value = '';
+        const paidCheck = document.getElementById('online-paid-check');
+        if (paidCheck) paidCheck.checked = false;
+
+        updateOnlineUpiBox();
         renderCheckoutSummary();
         document.getElementById('checkout-modal').classList.add('open');
       }
@@ -2386,8 +2440,8 @@
         document.getElementById('checkout-modal').addEventListener('click', (e) => {
           if (e.target.id === 'checkout-modal') closeCheckoutModal();
         });
-        document.querySelectorAll('input[name="fulfillment"]').forEach((r) => {
-          r.addEventListener('change', renderCheckoutSummary);
+        document.querySelectorAll('input[name="payment"]').forEach((r) => {
+          r.addEventListener('change', updateOnlineUpiBox);
         });
         document.querySelectorAll('.preset-chip[data-address]').forEach((chip) => {
           chip.addEventListener('click', () => {
@@ -2406,6 +2460,14 @@
             noteInput.value = parts.join(', ');
           });
         });
+
+        const copyUpiBtn = document.getElementById('copy-upi-btn');
+        if (copyUpiBtn) {
+          copyUpiBtn.addEventListener('click', () => {
+            copyToClipboard('9555297402-2@axl', t('UPI ID copied!', 'UPI ID कॉपी हो गई!'));
+          });
+        }
+
         document.getElementById('copy-bill-btn').addEventListener('click', () => {
           const data = validateCheckoutInputs();
           if (!data) return;
@@ -2420,10 +2482,6 @@
           if (!data) return;
           const totals = getCartTotals(data.mode);
           if (totals.totalItems === 0) return;
-
-          saveJson(STORAGE_KEYS.customer, { name: data.name, address: data.address });
-          lastOrder = { subtotal: totals.subtotal, items: totals.lines.map(({ item, qty }) => ({ id: item.id, name: item.name, qty })) };
-          saveJson(STORAGE_KEYS.lastOrder, lastOrder);
 
           const orderId = generateOrderId();
           const receipt = buildReceiptText(orderId, data.name, data.address, data.mode, data.payment, data.note, totals);
@@ -2465,6 +2523,23 @@
         document.getElementById('tracking-new-order-btn').addEventListener('click', () => {
           closeCheckoutModal(); switchPage('menu');
         });
+      }
+
+      function updateOnlineUpiBox() {
+        const paymentRadio = document.querySelector('input[name="payment"]:checked');
+        const isOnline = paymentRadio && paymentRadio.value === 'Pay Online Now';
+        const box = document.getElementById('online-upi-box');
+        if (!box) return;
+        box.style.display = isOnline ? 'block' : 'none';
+        if (isOnline) {
+          const totals = getCartTotals(getSelectedFulfillment());
+          const amount = totals.total || 50;
+          const upiString = `upi://pay?pa=9555297402-2@axl&pn=RR%20Egg%20Express&am=${amount}&cu=INR`;
+          const qrImg = document.getElementById('dynamic-qr-img');
+          const intentLink = document.getElementById('upi-intent-link');
+          if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(upiString)}`;
+          if (intentLink) intentLink.href = upiString;
+        }
       }
 
       function copyToClipboard(text, successMsg) {
