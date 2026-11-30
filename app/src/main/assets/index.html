@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <style>
     :root {
       --bg-page: #FFFDF7;
@@ -465,9 +467,74 @@
       .sticky-cart-bar { bottom: 14px; }
       .reviews-layout { grid-template-columns: 1.25fr 1fr; align-items: start; }
     }
-    @media (prefers-reduced-motion: reduce) {
-      .hero-3d-showcase, .steam-wisp, .pulse-dot::after, .btn-spinner, .btn-load-fill, .stepper.just-added { animation: none !important; }
-      .tilt-surface { transform: none !important; }
+    .loyalty-badge-wrap { position: relative; display: inline-flex; }
+    .loyalty-tooltip {
+      display: none;
+      position: absolute;
+      top: calc(100% + 7px);
+      right: 0;
+      width: 225px;
+      background: var(--bg-surface);
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius-md);
+      padding: 9px 11px;
+      box-shadow: var(--shadow-float);
+      z-index: 100;
+      text-align: left;
+      pointer-events: none;
+    }
+    .loyalty-badge-wrap:hover .loyalty-tooltip,
+    .loyalty-badge-wrap:focus-within .loyalty-tooltip {
+      display: block;
+    }
+    .loyalty-rewards-grid {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .loyalty-reward-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 9px 10px;
+      transition: all 0.2s ease;
+    }
+    .loyalty-reward-item.can-redeem {
+      border-color: var(--gold-border);
+      background: var(--gold-soft);
+    }
+    .btn-redeem {
+      background: var(--gold-dark);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-pill);
+      padding: 5px 12px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn-redeem:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+    .btn-redeem:disabled {
+      background: var(--border);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+    .rider-pulse {
+      animation: riderPulse 1.6s infinite;
+    }
+    @keyframes riderPulse {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+      70% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
     }
   </style>
 </head>
@@ -520,9 +587,23 @@
             <span class="icon-btn-label">QR</span>
           </button>
 
-          <button type="button" class="icon-btn" id="loyalty-badge-btn" aria-label="Loyalty Rewards &amp; Points" title="Loyalty Points &amp; Rewards" style="padding:0 7px; border-color:var(--gold-border); background:var(--gold-soft); color:var(--gold-dark); font-size:0.7rem;">
-            ⭐ <span id="loyalty-pts-num">10</span> Pts
-          </button>
+          <div class="loyalty-badge-wrap">
+            <button type="button" class="icon-btn" id="loyalty-badge-btn" aria-label="Loyalty Rewards &amp; Points" title="Loyalty Points: Earn 5 pts for every ₹100 spent. Tap to redeem!" style="padding:2px 7px; border-color:var(--gold-border); background:var(--gold-soft); color:var(--gold-dark); font-size:0.7rem; font-weight:700; display:inline-flex; align-items:center; gap:4px;">
+              <span>⭐</span>
+              <span id="loyalty-pts-num">10</span>
+              <span style="font-size:0.62rem;opacity:0.85;">Pts</span>
+              <span id="loyalty-header-mini-bar" style="display:inline-block; width:16px; height:4px; background:rgba(217,119,6,0.22); border-radius:99px; overflow:hidden;" title="Tier Progress">
+                <span id="loyalty-header-mini-fill" style="display:block; height:100%; background:var(--gold-dark); width:10%;"></span>
+              </span>
+            </button>
+            <div id="loyalty-header-tooltip" class="loyalty-tooltip" role="tooltip">
+              <div style="font-weight:800; color:var(--gold-dark); font-size:0.72rem; margin-bottom:2px;">⭐ RR Loyalty Rewards</div>
+              <div style="font-size:0.67rem; line-height:1.35; color:var(--text-secondary);">
+                Earn <strong>5 points</strong> for every ₹100 spent.<br/>
+                Redeem for free Boiled Eggs, Omelettes &amp; Butter! Tap to view &amp; redeem.
+              </div>
+            </div>
+          </div>
 
           <button type="button" class="icon-btn lang-toggle-btn" id="lang-toggle-btn" aria-label="Toggle Hindi and English Language">
             🌐 हिंदी/EN
@@ -838,6 +919,43 @@
             </ul>
           </div>
 
+          <div class="visit-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+              <div>
+                <h3 style="font-size:0.94rem;font-weight:800;margin-bottom:2px;" data-en="🗺️ Live Delivery &amp; Distance Map (500m Zone)" data-hi="🗺️ लाइव डिलीवरी व दूरी मैप (500m ज़ोन)">🗺️ Live Delivery &amp; Distance Map (500m Zone)</h3>
+                <p style="font-size:0.75rem;color:var(--text-secondary);" data-en="Real-time distance from stall to your office with live rider tracking indicator." data-hi="स्टॉल से आपके ऑफ़िस की लाइव दूरी और डिलीवरी राइडर की लोकेशन।">
+                  Real-time distance from stall to your office with live rider tracking indicator.
+                </p>
+              </div>
+              <span id="visit-map-stage-badge" style="font-size:0.68rem;font-weight:700;background:var(--green-soft);color:var(--green);border:1px solid var(--green-border);padding:2px 8px;border-radius:999px;">
+                Stall Ready
+              </span>
+            </div>
+
+            <!-- Dynamic Distance & Office Destination Indicator -->
+            <div id="visit-distance-banner" style="display:flex;justify-content:space-between;align-items:center;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:8px 11px;margin-bottom:8px;font-size:0.74rem;">
+              <div>
+                <div style="font-weight:700;color:var(--text-primary);" id="visit-selected-dest-text">📍 Selected Office: HP Office Gate</div>
+                <div style="font-size:0.66rem;color:var(--text-secondary);" id="visit-tracking-status-text">Stall Kitchen ➔ Office Destination</div>
+              </div>
+              <div style="text-align:right;">
+                <span id="visit-distance-meters-text" style="font-family:var(--font-display);font-weight:800;font-size:0.88rem;color:var(--green);">~260m</span>
+                <div style="font-size:0.64rem;color:var(--text-muted);" id="visit-distance-subtext">Direct Route</div>
+              </div>
+            </div>
+
+            <!-- Quick Office Selection for Live Distance Checking -->
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
+              <span style="font-size:0.68rem;font-weight:700;color:var(--text-muted);" data-en="Check Office:" data-hi="दूरी देखें:">Check Office:</span>
+              <button type="button" class="preset-chip visit-dest-chip active" data-dest-addr="HP Office Gate, Vibhuti Khand">HP Office</button>
+              <button type="button" class="preset-chip visit-dest-chip" data-dest-addr="Hyatt Back Gate, Vibhuti Khand">Hyatt Back Gate</button>
+              <button type="button" class="preset-chip visit-dest-chip" data-dest-addr="Cyber Heights, Vibhuti Khand">Cyber Heights</button>
+              <button type="button" class="preset-chip visit-dest-chip" data-dest-addr="Summit Building, Vibhuti Khand">Summit Building</button>
+            </div>
+
+            <div id="stall-leaflet-map" style="width:100%;height:235px;border-radius:12px;border:1px solid var(--border);z-index:1;background:var(--bg-subtle);"></div>
+          </div>
+
           <div class="visit-card" style="background:linear-gradient(135deg, var(--green-soft) 0%, var(--bg-surface) 100%);border-color:var(--green-border);">
             <h3 style="font-size:0.94rem;font-weight:800;margin-bottom:4px;" data-en="⚡ Built &amp; Powered by RR Tech Labs" data-hi="⚡ RR Tech Labs द्वारा संचालित">⚡ Built &amp; Powered by RR Tech Labs</h3>
             <p style="font-size:0.78rem;color:var(--text-secondary);" data-en="RR Egg Express brings hygienic farm eggs, real Amul Butter, sanitized prep, and 10-second WhatsApp ordering to Vibhuti Khand." data-hi="RR Egg Express विभूति खंड में ताज़ा फ़ार्म अंडे, असली अमूल बटर और 10-सेकंड WhatsApp ऑर्डरिंग लाता है।">
@@ -1029,6 +1147,24 @@
           </div>
         </div>
 
+        <!-- Dynamic Estimated Arrival Countdown Card -->
+        <div id="tracking-countdown-card" style="margin:10px 0; background:linear-gradient(135deg, var(--gold-soft) 0%, var(--bg-surface) 100%); border:1px solid var(--gold-border); border-radius:var(--radius-md); padding:11px 14px; display:flex; align-items:center; justify-content:space-between; box-shadow:var(--shadow-xs);">
+          <div>
+            <div style="font-size:0.68rem; font-weight:800; color:var(--gold-dark); text-transform:uppercase; letter-spacing:0.04em; display:flex; align-items:center; gap:5px;">
+              <span>⏱️</span>
+              <span data-en="Dynamic Arrival Countdown" data-hi="अनुमानित आगमन काउंटडाउन">Dynamic Arrival Countdown</span>
+            </div>
+            <div style="font-size:0.76rem; font-weight:700; color:var(--text-primary); margin-top:2px;" id="countdown-distance-label">Distance: ~280m to HP Office Gate</div>
+            <div style="font-size:0.67rem; color:var(--text-secondary);" id="countdown-status-hint">Calculated based on distance from stall</div>
+          </div>
+          <div style="text-align:right;">
+            <div id="tracking-countdown-clock" style="font-family:var(--font-display); font-size:1.45rem; font-weight:900; color:var(--gold-dark); line-height:1.1; letter-spacing:-0.02em;">
+              10:00
+            </div>
+            <div style="font-size:0.65rem; font-weight:700; color:var(--text-muted);" id="countdown-eta-label">Est. Time Remaining</div>
+          </div>
+        </div>
+
         <div class="tracking-bar-track">
           <div id="tracking-bar-fill" class="tracking-bar-fill"></div>
         </div>
@@ -1058,9 +1194,38 @@
           </div>
         </div>
 
+        <!-- Live Real-Time Agent Tracking Map -->
+        <div id="live-tracking-map-card" style="margin:12px 0; background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:10px; box-shadow:var(--shadow-xs);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="font-size:1.2rem;">🛵</span>
+              <div>
+                <div style="font-size:0.8rem; font-weight:800; color:var(--text-primary);" data-en="Live Delivery Rider Tracking" data-hi="लाइव डिलीवरी राइडर ट्रैकिंग">Live Delivery Rider Tracking</div>
+                <div id="tracking-agent-subtext" style="font-size:0.68rem; color:var(--text-secondary);">Agent: Ramesh Kumar • Hero Splendor</div>
+              </div>
+            </div>
+            <span id="rider-status-badge" style="font-size:0.68rem; font-weight:700; background:var(--gold-soft); color:var(--gold-dark); border:1px solid var(--gold-border); padding:2px 8px; border-radius:999px;">
+              Waiting for Prep
+            </span>
+          </div>
+
+          <div id="live-tracking-leaflet-map" style="width:100%; height:220px; border-radius:10px; border:1px solid var(--border); z-index:1; background:var(--bg-subtle);"></div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:0.72rem; padding:6px 9px; background:var(--bg-subtle); border-radius:8px;">
+            <div style="display:flex; align-items:center; gap:5px;">
+              <span style="color:var(--green); font-weight:800;">● Live GPS</span>
+              <span id="tracking-distance-eta" style="color:var(--text-secondary);">Distance: ~380m • ETA: 6 mins</span>
+            </div>
+            <div id="tracking-dest-label" style="font-weight:700; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:130px;" title="Office Destination">
+              To: Office
+            </div>
+          </div>
+        </div>
+
         <div id="tracking-receipt-summary" class="bill-box" style="font-size:0.74rem;color:var(--text-secondary);"></div>
 
         <button type="button" id="reopen-wa-btn" class="btn-whatsapp" data-en="📲 Open WhatsApp Order Again" data-hi="📲 WhatsApp फिर खोलें">📲 Open WhatsApp Order Again</button>
+        <button type="button" id="tracking-view-stall-map-btn" class="btn-secondary-full" style="margin-top:6px; background:var(--gold-soft); color:var(--gold-dark); border:1px solid var(--gold-border); font-weight:700;" data-en="📍 View Distance &amp; Route on Stall Map" data-hi="📍 स्टॉल मैप पर लाइव दूरी और रूट देखें">📍 View Distance &amp; Route on Stall Map</button>
         <button type="button" id="tracking-new-order-btn" class="btn-secondary-full" data-en="Done / Start Fresh Order" data-hi="नया ऑर्डर शुरू करें">Done / Start Fresh Order</button>
       </div>
     </div>
@@ -1102,30 +1267,45 @@
       <div class="modal-header">
         <div>
           <h2 id="loyalty-modal-title" style="font-size:1rem;font-weight:800;" data-en="⭐ RR Rewards &amp; Loyalty" data-hi="⭐ RR रिवार्ड्स और लॉयल्टी">⭐ RR Rewards &amp; Loyalty</h2>
-          <p style="font-size:0.7rem;color:var(--text-muted);" data-en="Earn points on every fresh egg order!" data-hi="हर ताज़ा एग ऑर्डर पर पॉइंट्स कमाएं!">Earn points on every fresh egg order!</p>
+          <p style="font-size:0.7rem;color:var(--text-muted);" data-en="Earn 5 pts for every ₹100 spent • Redeem for free items!" data-hi="हर ₹100 खर्च पर 5 पॉइंट्स पाएं • मुफ़्त आइटम्स के लिए रिडीम करें!">Earn 5 pts for every ₹100 spent • Redeem for free items!</p>
         </div>
         <button type="button" id="close-loyalty-btn" class="modal-close-btn" aria-label="Close Loyalty Modal">✕</button>
       </div>
 
-      <div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px; margin-bottom:12px; text-align:center;">
+      <div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px; margin-bottom:10px; text-align:center;">
         <div style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); margin-bottom:2px;" data-en="Your Loyalty Balance" data-hi="आपका लॉयल्टी बैलेंस">Your Loyalty Balance</div>
         <div style="font-family:var(--font-display); font-size:1.6rem; font-weight:800; color:var(--gold-dark); margin-bottom:6px;"><span id="loyalty-modal-pts">10</span> <span style="font-size:0.9rem;">Points</span></div>
-        <div style="font-size:0.72rem; color:var(--text-secondary); margin-bottom:6px;" id="loyalty-tier-progress-text">Progress to next Free Reward (100 Pts)</div>
+        <div style="font-size:0.72rem; color:var(--text-secondary); margin-bottom:6px;" id="loyalty-tier-progress-text">Progress to next Free Reward (50 Pts)</div>
         <div class="delivery-track" style="margin-bottom:4px;">
           <div id="loyalty-progress-fill" class="delivery-fill" style="width:10%;"></div>
         </div>
       </div>
 
-      <div style="font-size:0.76rem; line-height:1.45; color:var(--text-secondary); margin-bottom:12px;">
-        <strong style="display:block; color:var(--text-primary); margin-bottom:4px;" data-en="How Rewards Work:" data-hi="रिवार्ड्स कैसे काम करते हैं:">How Rewards Work:</strong>
-        <ul style="padding-left:16px; display:flex; flex-direction:column; gap:4px;">
-          <li data-en="Earn <strong>5 points</strong> for every ₹100 spent on all orders." data-hi="सभी ऑर्डर्स पर हर ₹100 खर्च करने पर <strong>5 पॉइंट्स</strong> पाएं।">Earn <strong>5 points</strong> for every ₹100 spent on all orders.</li>
-          <li data-en="Reach <strong>100 points</strong> to unlock a Free Boiled Egg Plate or Free Delivery!" data-hi="फ़्री उबला अंडा प्लेट या फ़्री डिलीवरी पाने के लिए <strong>100 पॉइंट्स</strong> पूरे करें!">Reach <strong>100 points</strong> to unlock a Free Boiled Egg Plate or Free Delivery!</li>
-          <li data-en="Points are credited instantly when your order is placed." data-hi="ऑर्डर प्लेस होते ही पॉइंट्स आपके अकाउंट में जुड़ जाते हैं।">Points are credited instantly when your order is placed.</li>
+      <!-- How Rewards Work & Tooltip Explanation -->
+      <div style="background:rgba(245, 158, 11, 0.08); border:1px solid var(--gold-border); border-radius:var(--radius-md); padding:9px 11px; margin-bottom:10px; font-size:0.74rem; line-height:1.4; color:var(--text-secondary);">
+        <div style="font-weight:800; color:var(--gold-dark); font-size:0.76rem; margin-bottom:4px; display:flex; align-items:center; gap:5px;">
+          <span>💡</span>
+          <span data-en="How to Earn &amp; Redeem Free Items:" data-hi="पॉइंट्स कमाएं और मुफ़्त आइटम रिडीम करें:">How to Earn &amp; Redeem Free Items:</span>
+        </div>
+        <ul style="padding-left:16px; display:flex; flex-direction:column; gap:3px;">
+          <li><strong>Earn Points:</strong> 5 points awarded automatically for every ₹100 spent on all fresh egg dishes.</li>
+          <li><strong>Redeem for Free Items:</strong> Tap 'Redeem' on any unlocked item below to add it to your order note or cart for ₹0.</li>
+          <li><strong>Never Expire:</strong> Your loyalty balance stays saved in your browser across orders.</li>
         </ul>
       </div>
 
-      <button type="button" class="btn-primary" id="loyalty-got-it-btn" style="width:100%; min-height:38px; font-size:0.78rem;" data-en="Awesome, Order Protein Menu →" data-hi="बढ़िया, प्रोटीन मेनू देखें →">Awesome, Order Protein Menu →</button>
+      <!-- Redeemable Items List -->
+      <div style="margin-bottom:12px;">
+        <div style="font-size:0.8rem; font-weight:800; color:var(--text-primary); margin-bottom:6px;" data-en="🎁 Available Rewards to Redeem" data-hi="🎁 रिडीम करने के लिए उपलब्ध रिवार्ड्स">🎁 Available Rewards to Redeem</div>
+        <div id="loyalty-rewards-container" class="loyalty-rewards-grid">
+          <!-- Dynamically populated rewards with Redeem buttons -->
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-primary" id="loyalty-got-it-btn" style="flex:1; min-height:36px; font-size:0.76rem;" data-en="Awesome, Order Food →" data-hi="बढ़िया, मेनू देखें →">Awesome, Order Food →</button>
+        <button type="button" id="loyalty-demo-pts-btn" style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:var(--radius-pill); padding:0 12px; font-size:0.7rem; font-weight:700; color:var(--text-secondary); cursor:pointer;" title="Demo testing button to add points">+25 Pts (Demo)</button>
+      </div>
     </div>
   </div>
 
@@ -1546,6 +1726,209 @@
           }
         });
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (pageName === 'visit') {
+          setTimeout(initStallMap, 150);
+        }
+      }
+
+      let stallMap = null;
+      let stallStallMarker = null;
+      let stallDestinationMarker = null;
+      let stallRiderMarker = null;
+      let stallRoutePolyline = null;
+      let stallRadiusCircle = null;
+
+      let activeTrackingAddress = 'HP Office Gate, Vibhuti Khand';
+      let activeTrackingStage = 1; // 1: Ordered, 2: Preparing, 3: Out for Delivery, 4: Arrived
+      let activeRiderLatLng = [26.8504, 80.9972];
+      let activeRemainingMeters = null;
+
+      function updateVisitMapDeliveryTracking(address, stage, riderLatLng, remainingMeters) {
+        if (address) activeTrackingAddress = address;
+        if (stage !== undefined && stage !== null) activeTrackingStage = stage;
+        if (riderLatLng) activeRiderLatLng = riderLatLng;
+        if (remainingMeters !== undefined && remainingMeters !== null) activeRemainingMeters = remainingMeters;
+
+        const stallLat = 26.8504;
+        const stallLng = 80.9972;
+        const office = getOfficeCoordinates(activeTrackingAddress);
+        const totalDist = calculateDistanceMeters(stallLat, stallLng, office.lat, office.lng);
+        const displayMeters = (activeRemainingMeters !== null && activeRemainingMeters !== undefined) ? activeRemainingMeters : totalDist;
+
+        // Update UI text in Visit Us section
+        const destText = document.getElementById('visit-selected-dest-text');
+        const statusText = document.getElementById('visit-tracking-status-text');
+        const metersText = document.getElementById('visit-distance-meters-text');
+        const stageBadge = document.getElementById('visit-map-stage-badge');
+        const subtext = document.getElementById('visit-distance-subtext');
+
+        if (destText) destText.textContent = `📍 Selected Office: ${office.name}`;
+        if (metersText) metersText.textContent = `~${displayMeters}m`;
+
+        if (stageBadge && statusText) {
+          if (activeTrackingStage === 1) {
+            stageBadge.textContent = t('Stage 1: Order Queued', 'स्टेज 1: ऑर्डर लग गया');
+            stageBadge.style.background = 'var(--gold-soft)';
+            stageBadge.style.color = 'var(--gold-dark)';
+            stageBadge.style.borderColor = 'var(--gold-border)';
+            statusText.textContent = t(`Order placed • Distance from stall: ~${totalDist}m`, `ऑर्डर लग चुका • स्टॉल से दूरी: ~${totalDist}m`);
+            if (subtext) subtext.textContent = t('From Stall', 'स्टॉल से');
+          } else if (activeTrackingStage === 2) {
+            stageBadge.textContent = t('Stage 2: Preparing Hot', 'स्टेज 2: तवे पर तैयार');
+            stageBadge.style.background = 'var(--gold-soft)';
+            stageBadge.style.color = 'var(--gold-dark)';
+            stageBadge.style.borderColor = 'var(--gold-border)';
+            statusText.textContent = t(`Cooking fresh on clean tawa • ~${totalDist}m to ${office.name}`, `ताज़ा तैयारी चालू • ${office.name} तक ~${totalDist}m`);
+            if (subtext) subtext.textContent = t('Prep Phase', 'तैयारी में');
+          } else if (activeTrackingStage === 3) {
+            stageBadge.textContent = t(`Stage 3: Rider En Route (~${displayMeters}m)`, `स्टेज 3: राइडर रास्ते में (~${displayMeters}m)`);
+            stageBadge.style.background = 'var(--green-soft)';
+            stageBadge.style.color = 'var(--green)';
+            stageBadge.style.borderColor = 'var(--green-border)';
+            statusText.textContent = t(`🛵 Rider moving along route to ${office.name}`, `🛵 राइडर ${office.name} की ओर बढ़ रहा है`);
+            if (subtext) subtext.textContent = t('Live Distance', 'लाइव दूरी');
+          } else if (activeTrackingStage === 4) {
+            stageBadge.textContent = t('Stage 4: Arrived! 🎉', 'स्टेज 4: पहुंच गया! 🎉');
+            stageBadge.style.background = '#dcfce7';
+            stageBadge.style.color = '#15803d';
+            stageBadge.style.borderColor = '#86efac';
+            statusText.textContent = t(`🎉 Rider has arrived at ${office.name} gate!`, `🎉 राइडर ${office.name} गेट पर पहुंच गया!`);
+            if (subtext) subtext.textContent = t('Delivered', 'पहुंच गया');
+          } else {
+            stageBadge.textContent = t('Stall Ready (500m Free)', 'स्टॉल तैयार (500m)');
+            statusText.textContent = t(`Distance to ${office.name}: ~${totalDist}m`, `${office.name} की दूरी: ~${totalDist}m`);
+          }
+        }
+
+        // Highlight active chip in Visit Us
+        document.querySelectorAll('.visit-dest-chip').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-dest-addr') === activeTrackingAddress);
+        });
+
+        // Update markers on stallMap
+        if (!stallMap || typeof L === 'undefined') return;
+
+        // 1. Destination marker
+        const officeIcon = L.divIcon({
+          className: 'custom-office-marker',
+          html: '<div style="background:#dc2626;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 3px 8px rgba(0,0,0,0.3);border:2px solid #fff;">🏢</div>',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        if (!stallDestinationMarker) {
+          stallDestinationMarker = L.marker([office.lat, office.lng], { icon: officeIcon }).addTo(stallMap);
+        } else {
+          stallDestinationMarker.setLatLng([office.lat, office.lng]);
+        }
+        stallDestinationMarker.bindPopup(`<b>🏢 ${escapeHtml(office.name)}</b><br/>Distance from Stall: ~${totalDist}m<br/>Status: Within 500m Free Delivery Zone`);
+
+        // 2. Route Polyline
+        const routeCoords = [
+          [stallLat, stallLng],
+          [(stallLat + office.lat) / 2 + 0.0003, (stallLng + office.lng) / 2 - 0.0004],
+          [office.lat, office.lng]
+        ];
+        if (!stallRoutePolyline) {
+          stallRoutePolyline = L.polyline(routeCoords, {
+            color: '#16a34a',
+            weight: 3.5,
+            opacity: 0.85,
+            dashArray: '6, 6'
+          }).addTo(stallMap);
+        } else {
+          stallRoutePolyline.setLatLngs(routeCoords);
+        }
+
+        // 3. Rider marker on Visit Map
+        const riderIcon = L.divIcon({
+          className: 'custom-rider-marker rider-pulse',
+          html: '<div style="background:#f59e0b;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 10px rgba(245,158,11,0.9);border:2px solid #fff;">🛵</div>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+
+        const riderPos = activeRiderLatLng || [stallLat, stallLng];
+        if (!stallRiderMarker) {
+          stallRiderMarker = L.marker(riderPos, { icon: riderIcon }).addTo(stallMap);
+        } else {
+          stallRiderMarker.setLatLng(riderPos);
+        }
+
+        let riderPopupText = `<b>🛵 Rider Ramesh</b><br/>`;
+        if (activeTrackingStage === 1 || activeTrackingStage === 2) {
+          riderPopupText += `At Stall Kitchen • Preparing Hot Order<br/>Distance to Office: ~${totalDist}m`;
+        } else if (activeTrackingStage === 3) {
+          riderPopupText += `On the way to ${office.name}<br/>Remaining Distance: ~${displayMeters}m`;
+        } else if (activeTrackingStage === 4) {
+          riderPopupText += `🎉 Arrived at ${office.name} Gate!`;
+        } else {
+          riderPopupText += `Ready at stall for dispatch to ${office.name} (~${totalDist}m)`;
+        }
+        stallRiderMarker.bindPopup(riderPopupText);
+
+        stallMap.fitBounds([[stallLat, stallLng], [office.lat, office.lng]], { padding: [35, 35], maxZoom: 17 });
+      }
+
+      function initStallMap() {
+        if (typeof L === 'undefined') return;
+        const mapEl = document.getElementById('stall-leaflet-map');
+        if (!mapEl) return;
+        if (stallMap) {
+          stallMap.invalidateSize();
+          updateVisitMapDeliveryTracking(activeTrackingAddress, activeTrackingStage, activeRiderLatLng, activeRemainingMeters);
+          return;
+        }
+        const stallLat = 26.8504;
+        const stallLng = 80.9972;
+        stallMap = L.map('stall-leaflet-map', { zoomControl: false }).setView([stallLat, stallLng], 16);
+        L.control.zoom({ position: 'bottomright' }).addTo(stallMap);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(stallMap);
+
+        const stallIcon = L.divIcon({
+          className: 'custom-stall-marker',
+          html: '<div style="background:#16a34a;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 3px 8px rgba(0,0,0,0.3);border:2px solid #fff;">🍳</div>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+        stallStallMarker = L.marker([stallLat, stallLng], { icon: stallIcon }).addTo(stallMap);
+        stallStallMarker.bindPopup("<b>🍳 RR Egg Express Stall</b><br>Behind Hyatt Regency & Near HP Office").openPopup();
+
+        stallRadiusCircle = L.circle([stallLat, stallLng], {
+          color: '#16a34a',
+          fillColor: '#22c55e',
+          fillOpacity: 0.15,
+          weight: 1.5,
+          radius: 500
+        }).addTo(stallMap).bindPopup("<b>500m Fast Delivery Zone</b><br>Free delivery for orders ₹50+");
+
+        const hyattMarker = L.marker([26.8515, 80.9985]).addTo(stallMap);
+        hyattMarker.bindPopup("<b>🏨 Hyatt Regency</b><br>Landmark (Back Gate)");
+
+        const hpMarker = L.marker([26.8492, 80.9958]).addTo(stallMap);
+        hpMarker.bindPopup("<b>🏢 HP Office</b><br>Vibhuti Khand Hub");
+
+        // Bind quick distance chips in Visit Us
+        document.querySelectorAll('.visit-dest-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const addr = btn.getAttribute('data-dest-addr');
+            activeTrackingAddress = addr;
+            const office = getOfficeCoordinates(addr);
+            activeRiderLatLng = [stallLat, stallLng];
+            activeRemainingMeters = calculateDistanceMeters(stallLat, stallLng, office.lat, office.lng);
+            updateVisitMapDeliveryTracking(addr, activeTrackingStage, activeRiderLatLng, activeRemainingMeters);
+            showToast(t(`Distance to ${office.name}: ~${activeRemainingMeters}m`, `${office.name} की दूरी: ~${activeRemainingMeters}m`), '📍');
+          });
+        });
+
+        // Initialize markers and real-time distance
+        updateVisitMapDeliveryTracking(activeTrackingAddress, activeTrackingStage, activeRiderLatLng, activeRemainingMeters);
+
+        setTimeout(() => { if (stallMap) stallMap.invalidateSize(); }, 250);
       }
 
       const pendingAddIds = new Set();
@@ -2273,12 +2656,157 @@
         ].join('\n');
       }
 
+      let deliveryMap = null;
+      let deliveryTrackingInterval = null;
+      let deliveryRiderMarker = null;
+      let countdownTimerInterval = null;
+
       function clearTrackingTimers() {
         trackingTimers.forEach((tm) => clearTimeout(tm));
         trackingTimers = [];
+        if (deliveryTrackingInterval) {
+          clearInterval(deliveryTrackingInterval);
+          deliveryTrackingInterval = null;
+        }
+        if (countdownTimerInterval) {
+          clearInterval(countdownTimerInterval);
+          countdownTimerInterval = null;
+        }
+        if (deliveryMap) {
+          try { deliveryMap.remove(); } catch (e) {}
+          deliveryMap = null;
+        }
       }
 
-      function startLiveTracking(orderId, mode, receiptText, isOfflineCached) {
+      function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371e3;
+        const phi1 = lat1 * Math.PI / 180;
+        const phi2 = lat2 * Math.PI / 180;
+        const deltaPhi = (lat2 - lat1) * Math.PI / 180;
+        const deltaLambda = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+                  Math.cos(phi1) * Math.cos(phi2) *
+                  Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return Math.max(75, Math.round(R * c * 1.35));
+      }
+
+      function getOfficeCoordinates(addr) {
+        const lower = (addr || '').toLowerCase();
+        if (lower.includes('hp') || lower.includes('hewlett')) return { lat: 26.8492, lng: 80.9958, name: 'HP Office Gate' };
+        if (lower.includes('hyatt')) return { lat: 26.8515, lng: 80.9985, name: 'Hyatt Regency Back Gate' };
+        if (lower.includes('cyber')) return { lat: 26.8520, lng: 80.9940, name: 'Cyber Heights' };
+        if (lower.includes('summit')) return { lat: 26.8530, lng: 80.9990, name: 'Summit Building' };
+        return { lat: 26.8512, lng: 80.9962, name: addr ? addr.split(',')[0].trim() : 'Vibhuti Khand Office' };
+      }
+
+      function initDeliveryTrackingMap(customerAddress, mode) {
+        if (typeof L === 'undefined') return null;
+        const mapEl = document.getElementById('live-tracking-leaflet-map');
+        if (!mapEl) return null;
+
+        if (deliveryTrackingInterval) {
+          clearInterval(deliveryTrackingInterval);
+          deliveryTrackingInterval = null;
+        }
+        if (deliveryMap) {
+          try { deliveryMap.remove(); } catch (e) {}
+          deliveryMap = null;
+        }
+
+        const isSelfPickup = isSelfPickupMode(mode);
+        const stallLat = 26.8504;
+        const stallLng = 80.9972;
+        const office = getOfficeCoordinates(customerAddress);
+        const destLat = isSelfPickup ? stallLat : office.lat;
+        const destLng = isSelfPickup ? stallLng : office.lng;
+
+        const destLabel = document.getElementById('tracking-dest-label');
+        if (destLabel) {
+          destLabel.textContent = isSelfPickup
+            ? t('To: Stall Counter', 'पहुंच: स्टॉल काउंटर')
+            : t('To: ' + office.name, 'पहुंच: ' + office.name);
+        }
+
+        deliveryMap = L.map('live-tracking-leaflet-map', { zoomControl: false });
+        L.control.zoom({ position: 'bottomright' }).addTo(deliveryMap);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(deliveryMap);
+
+        const stallIcon = L.divIcon({
+          className: 'custom-stall-marker',
+          html: '<div style="background:#16a34a;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 3px 8px rgba(0,0,0,0.3);border:2px solid #fff;">🍳</div>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+        L.marker([stallLat, stallLng], { icon: stallIcon })
+          .addTo(deliveryMap)
+          .bindPopup('<b>🍳 RR Egg Express Stall</b><br>Behind Hyatt Regency & Near HP Office');
+
+        L.circle([stallLat, stallLng], {
+          color: '#16a34a',
+          fillColor: '#22c55e',
+          fillOpacity: 0.12,
+          weight: 1.5,
+          radius: 500
+        }).addTo(deliveryMap);
+
+        if (!isSelfPickup) {
+          const officeIcon = L.divIcon({
+            className: 'custom-office-marker',
+            html: '<div style="background:#dc2626;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 3px 8px rgba(0,0,0,0.3);border:2px solid #fff;">🏢</div>',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15]
+          });
+          L.marker([destLat, destLng], { icon: officeIcon })
+            .addTo(deliveryMap)
+            .bindPopup(`<b>📍 Your Office / Gate</b><br>${escapeHtml(office.name)}`);
+        }
+
+        const waypoints = [];
+        const steps = 18;
+        const midLat = (stallLat + destLat) / 2 + 0.0003;
+        const midLng = (stallLng + destLng) / 2 - 0.0004;
+        for (let i = 0; i <= steps; i++) {
+          const tVal = i / steps;
+          const lat = (1 - tVal) * (1 - tVal) * stallLat + 2 * (1 - tVal) * tVal * midLat + tVal * tVal * destLat;
+          const lng = (1 - tVal) * (1 - tVal) * stallLng + 2 * (1 - tVal) * tVal * midLng + tVal * tVal * destLng;
+          waypoints.push([lat, lng]);
+        }
+
+        if (!isSelfPickup) {
+          L.polyline(waypoints, {
+            color: '#16a34a',
+            weight: 4,
+            opacity: 0.85,
+            dashArray: '6, 6'
+          }).addTo(deliveryMap);
+        }
+
+        const riderIcon = L.divIcon({
+          className: 'custom-rider-marker rider-pulse',
+          html: `<div style="background:#f59e0b;color:#fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 0 10px rgba(245,158,11,0.9);border:2px solid #fff;">${isSelfPickup ? '👨‍🍳' : '🛵'}</div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
+        });
+        deliveryRiderMarker = L.marker([stallLat, stallLng], { icon: riderIcon }).addTo(deliveryMap);
+        deliveryRiderMarker.bindPopup(`<b>${isSelfPickup ? '👨‍🍳 Chef Ramesh' : '🛵 Rider Ramesh'}</b><br><span id="rider-popup-status">${isSelfPickup ? 'Ready at Stall' : 'Waiting for Prep'}</span>`);
+
+        if (isSelfPickup) {
+          deliveryMap.setView([stallLat, stallLng], 17);
+        } else {
+          deliveryMap.fitBounds([[stallLat, stallLng], [destLat, destLng]], { padding: [35, 35] });
+        }
+        setTimeout(() => { if (deliveryMap) deliveryMap.invalidateSize(); }, 250);
+
+        const distanceMeters = calculateDistanceMeters(stallLat, stallLng, destLat, destLng);
+        return { waypoints, stallLat, stallLng, destLat, destLng, isSelfPickup, distanceMeters, officeName: office.name };
+      }
+
+      function startLiveTracking(orderId, mode, receiptText, isOfflineCached, customerAddress) {
         clearTrackingTimers();
         const isSelfPickup = isSelfPickupMode(mode);
 
@@ -2290,12 +2818,86 @@
           : (isSelfPickup ? t('Freshly cooked for stall pickup', 'स्टॉल पिकअप के लिए ताज़ा तैयार हो रहा है') : t('Freshly cooked for 500m office delivery', '500m ऑफ़िस डिलीवरी के लिए ताज़ा तैयार हो रहा है'));
 
         document.getElementById('tracking-order-id').textContent = 'Order #' + orderId;
-        document.getElementById('tracking-eta-pill').textContent = isOfflineCached ? t('Waiting for Net', 'इंटरनेट का इंतज़ार') : (isSelfPickup ? t('Ready ~8 mins', '~8 मिनट में तैयार') : t('ETA ~15 mins', '~15 मिनट में डिलीवरी'));
         document.getElementById('step-delivery-title').textContent = isSelfPickup ? t('Ready for Self Pickup', 'स्टॉल पर पिकअप के लिए तैयार') : t('Out for Delivery', 'डिलीवरी के लिए रवाना');
         document.getElementById('step-delivery-desc').textContent = isSelfPickup
           ? t('Collect hot at our stall behind Hyatt Regency, Vibhuti Khand', 'हयात के पीछे हमारे स्टॉल से गरमा-गरम प्राप्त करें')
           : t('Reaching your Vibhuti Khand office / gate within 500m shortly', 'जल्द आपके 500m विभूति खंड ऑफ़िस / गेट पर पहुंच रहा है');
         document.getElementById('tracking-receipt-summary').innerHTML = escapeHtml(receiptText).replace(/\n/g, '<br/>');
+
+        const mapData = initDeliveryTrackingMap(customerAddress, mode);
+        const office = getOfficeCoordinates(customerAddress);
+        const distMeters = isSelfPickup ? 0 : (mapData ? mapData.distanceMeters : calculateDistanceMeters(26.8504, 80.9972, office.lat, office.lng));
+        const transitMinutes = isSelfPickup ? 0 : Math.max(2, Math.round(distMeters / 60));
+        const prepMinutes = 6;
+        const totalMinutes = isSelfPickup ? 6 : (prepMinutes + transitMinutes);
+        let remainingSeconds = isOfflineCached ? 0 : (totalMinutes * 60);
+
+        if (customerAddress && !isSelfPickup) {
+          activeTrackingAddress = customerAddress;
+        }
+        activeTrackingStage = 1;
+        activeRiderLatLng = [26.8504, 80.9972];
+        activeRemainingMeters = distMeters;
+        updateVisitMapDeliveryTracking(activeTrackingAddress, 1, activeRiderLatLng, distMeters);
+
+        const distLabel = document.getElementById('countdown-distance-label');
+        const clockEl = document.getElementById('tracking-countdown-clock');
+        const hintEl = document.getElementById('countdown-status-hint');
+        const etaSublabel = document.getElementById('countdown-eta-label');
+        const etaPill = document.getElementById('tracking-eta-pill');
+
+        if (distLabel) {
+          distLabel.textContent = isSelfPickup
+            ? t('Stall Counter (Behind Hyatt Regency)', 'स्टॉल पिकअप काउंटर (हयात के पीछे)')
+            : t(`Distance: ~${distMeters}m to ${office.name}`, `दूरी: ~${distMeters}m (${office.name})`);
+        }
+
+        const renderCountdown = () => {
+          if (!clockEl) return;
+          if (isOfflineCached) {
+            clockEl.textContent = '--:--';
+            if (hintEl) hintEl.textContent = t('Waiting for internet to dispatch', 'इंटरनेट का इंतज़ार');
+            if (etaPill) etaPill.textContent = t('Waiting for Net', 'इंटरनेट का इंतज़ार');
+            return;
+          }
+          if (remainingSeconds <= 0) {
+            clockEl.textContent = '00:00';
+            clockEl.style.color = 'var(--green)';
+            if (etaSublabel) etaSublabel.textContent = t('Arrived! 🎉', 'पहुंच गया! 🎉');
+            if (hintEl) hintEl.textContent = isSelfPickup
+              ? t('Your hot egg order is ready at stall counter!', 'आपका गरम ऑर्डर स्टॉल काउंटर पर तैयार है!')
+              : t(`Rider has arrived at ${office.name} gate!`, `राइडर ${office.name} गेट पर पहुंच चुका है!`);
+            if (etaPill) etaPill.textContent = t('Arrived ✓', 'पहुंच गया ✓');
+            return;
+          }
+          const m = Math.floor(remainingSeconds / 60);
+          const s = remainingSeconds % 60;
+          clockEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+          clockEl.style.color = 'var(--gold-dark)';
+          const currentEtaMinutes = Math.max(1, Math.ceil(remainingSeconds / 60));
+          if (etaPill) {
+            etaPill.textContent = t(`ETA ~${currentEtaMinutes} mins`, `~${currentEtaMinutes} मिनट में`);
+          }
+        };
+
+        renderCountdown();
+
+        if (countdownTimerInterval) {
+          clearInterval(countdownTimerInterval);
+          countdownTimerInterval = null;
+        }
+
+        if (!isOfflineCached) {
+          countdownTimerInterval = setInterval(() => {
+            if (remainingSeconds > 0) {
+              remainingSeconds--;
+              renderCountdown();
+            } else {
+              clearInterval(countdownTimerInterval);
+              countdownTimerInterval = null;
+            }
+          }, 1000);
+        }
 
         const setStage = (stage) => {
           const s1 = document.getElementById('step-ordered');
@@ -2306,6 +2908,8 @@
           const sub = document.getElementById('tracking-subline');
           const prepBadge = document.getElementById('tracking-prep-badge');
           const prepBadgeText = document.getElementById('tracking-prep-badge-text');
+          const riderBadge = document.getElementById('rider-status-badge');
+          const distEtaEl = document.getElementById('tracking-distance-eta');
 
           [s1, s2, s3].forEach((el) => el.classList.remove('done', 'current'));
           s2.classList.remove('prep-confirmed');
@@ -2316,22 +2920,49 @@
             fill.style.width = '18%';
             head.textContent = t('Cached Locally (Offline Mode)', 'ऑफ़लाइन मोड में सेव');
             sub.textContent = t('Saved locally. We will prompt you to send via WhatsApp once internet returns.', 'ऑर्डर फ़ोन में सेव है। नेटवर्क आते ही WhatsApp पर भेजने का प्रॉम्प्ट मिलेगा।');
+            if (riderBadge) riderBadge.textContent = 'Offline Pending';
             return;
           }
 
           if (stage === 1) {
+            activeTrackingStage = 1;
+            activeRiderLatLng = [26.8504, 80.9972];
+            activeRemainingMeters = distMeters;
+            updateVisitMapDeliveryTracking(activeTrackingAddress, 1, activeRiderLatLng, distMeters);
+
             s1.classList.add('current'); fill.style.width = '24%';
             head.textContent = t('Order Sent on WhatsApp', 'WhatsApp पर ऑर्डर भेजा गया');
             sub.textContent = t('Tap Send in WhatsApp so our tawa chef starts.', 'तवा शेफ़ को शुरू करने के लिए WhatsApp में Send दबाएं।');
+            if (hintEl) hintEl.textContent = t('Tawa chef starting fresh order…', 'तवा शेफ़ ताज़ा तैयारी शुरू कर रहे हैं…');
+            if (riderBadge) {
+              riderBadge.textContent = isSelfPickup ? 'Order Queued' : 'Waiting for Prep';
+              riderBadge.style.background = 'var(--gold-soft)';
+              riderBadge.style.color = 'var(--gold-dark)';
+            }
+            if (distEtaEl) distEtaEl.textContent = isSelfPickup ? 'Stall Counter • ETA ~6 mins' : `Distance: ~${distMeters}m • ETA ~${totalMinutes} mins`;
           } else if (stage === 2) {
+            activeTrackingStage = 2;
+            activeRiderLatLng = [26.8504, 80.9972];
+            activeRemainingMeters = distMeters;
+            updateVisitMapDeliveryTracking(activeTrackingAddress, 2, activeRiderLatLng, distMeters);
+
             s1.classList.add('done'); s2.classList.add('current', 'prep-confirmed'); fill.style.width = '64%';
             head.textContent = t('Preparing Fresh on Clean Tawa', 'साफ़ तवे पर गरमा-गरम बन रहा है');
             sub.textContent = t('Cracking fresh farm eggs with real Amul Butter & gloves.', 'ताज़ा फ़ार्म अंडे और असली अमूल बटर के साथ तैयार हो रहा है।');
+            if (hintEl) hintEl.textContent = t('Cooking hot on clean tawa + packing in foil…', 'साफ़ तवे पर पकाया जा रहा है + फ़ॉइल पैकिंग…');
             if (prepBadge && prepBadgeText) {
               prepBadgeText.textContent = t('Preparing Fresh Confirmed', 'ताज़ा तैयारी शुरू हो गई');
               prepBadge.classList.add('visible');
             }
+            if (riderBadge) {
+              riderBadge.textContent = isSelfPickup ? 'Tawa Sizzle Hot' : 'Packing Hot in Foil';
+            }
+            if (distEtaEl) distEtaEl.textContent = isSelfPickup ? 'Stall Counter • ETA ~3 mins' : `Distance: ~${distMeters}m • ETA ~${Math.max(3, transitMinutes + 2)} mins`;
           } else {
+            activeTrackingStage = 3;
+            activeRemainingMeters = distMeters;
+            updateVisitMapDeliveryTracking(activeTrackingAddress, 3, activeRiderLatLng, distMeters);
+
             s1.classList.add('done'); s2.classList.add('done', 'prep-confirmed'); s3.classList.add('current'); fill.style.width = '100%';
             head.textContent = isSelfPickup ? t('Ready for Pickup at Stall!', 'स्टॉल पर पिकअप तैयार!') : t('Out for Delivery!', 'डिलीवरी के लिए निकल चुका है!');
             sub.textContent = isSelfPickup
@@ -2340,6 +2971,68 @@
             if (prepBadge && prepBadgeText) {
               prepBadgeText.textContent = t('Freshly Prepared ✓', 'गरमा-गरम तैयार ✓');
               prepBadge.classList.add('visible');
+            }
+
+            if (isSelfPickup) {
+              if (riderBadge) {
+                riderBadge.textContent = '🎉 Ready at Counter!';
+                riderBadge.style.background = 'var(--green-soft)';
+                riderBadge.style.color = 'var(--green)';
+              }
+              if (hintEl) hintEl.textContent = t('Ready for self pickup at stall counter!', 'स्टॉल काउंटर पर पिकअप के लिए तैयार!');
+              if (distEtaEl) distEtaEl.textContent = 'At Stall Counter • Hot & Ready!';
+            } else if (mapData && mapData.waypoints && mapData.waypoints.length > 0) {
+              if (riderBadge) {
+                riderBadge.textContent = '🛵 Rider on Bike (Live)';
+                riderBadge.style.background = 'var(--green-soft)';
+                riderBadge.style.color = 'var(--green)';
+              }
+              if (hintEl) hintEl.textContent = t(`Rider on Hero Splendor en route to ${office.name}…`, `राइडर बाइक से ${office.name} की ओर रवाना…`);
+              let stepIdx = 0;
+              const totalSteps = mapData.waypoints.length;
+              if (deliveryTrackingInterval) clearInterval(deliveryTrackingInterval);
+              deliveryTrackingInterval = setInterval(() => {
+                stepIdx++;
+                if (stepIdx < totalSteps) {
+                  const pt = mapData.waypoints[stepIdx];
+                  if (deliveryRiderMarker) {
+                    deliveryRiderMarker.setLatLng(pt);
+                    const remainingRatio = 1 - (stepIdx / (totalSteps - 1));
+                    const remainingMeters = Math.max(20, Math.round(distMeters * remainingRatio));
+                    const remainingMins = Math.max(1, Math.round(transitMinutes * remainingRatio));
+                    remainingSeconds = Math.max(0, Math.round(transitMinutes * 60 * remainingRatio));
+                    renderCountdown();
+                    if (distEtaEl) distEtaEl.textContent = `Distance: ~${remainingMeters}m • ETA ~${remainingMins} min`;
+                    if (riderBadge) riderBadge.textContent = `Rider on Bike (~${remainingMeters}m)`;
+
+                    activeRiderLatLng = pt;
+                    activeRemainingMeters = remainingMeters;
+                    updateVisitMapDeliveryTracking(activeTrackingAddress, 3, pt, remainingMeters);
+                  }
+                } else {
+                  clearInterval(deliveryTrackingInterval);
+                  deliveryTrackingInterval = null;
+                  remainingSeconds = 0;
+                  renderCountdown();
+                  if (deliveryRiderMarker) {
+                    deliveryRiderMarker.setLatLng([mapData.destLat, mapData.destLng]);
+                    deliveryRiderMarker.openPopup();
+                  }
+                  if (distEtaEl) distEtaEl.textContent = '🎉 Arrived! Meet agent at gate';
+                  if (riderBadge) {
+                    riderBadge.textContent = '🎉 Arrived at Gate!';
+                    riderBadge.style.background = '#dcfce7';
+                    riderBadge.style.color = '#15803d';
+                    riderBadge.style.borderColor = '#86efac';
+                  }
+                  showToast(t('🛵 Delivery agent arrived at your office gate!', '🛵 डिलीवरी एजेंट आपके ऑफ़िस गेट पर पहुंच गया!'), '🛵');
+
+                  activeTrackingStage = 4;
+                  activeRiderLatLng = [mapData.destLat, mapData.destLng];
+                  activeRemainingMeters = 0;
+                  updateVisitMapDeliveryTracking(activeTrackingAddress, 4, [mapData.destLat, mapData.destLng], 0);
+                }
+              }, 1200);
             }
           }
         };
@@ -2482,9 +3175,9 @@
         renderOfflineOrderBanner();
       }
 
-      function openCheckoutModalWithTracking(orderId, mode, receipt) {
+      function openCheckoutModalWithTracking(orderId, mode, receipt, address) {
         document.getElementById('checkout-modal').classList.add('open');
-        startLiveTracking(orderId, mode, receipt, false);
+        startLiveTracking(orderId, mode, receipt, false, address || 'HP Office Gate, Vibhuti Khand');
       }
 
       function initCheckout() {
@@ -2498,9 +3191,29 @@
         });
         document.querySelectorAll('.preset-chip[data-address]').forEach((chip) => {
           chip.addEventListener('click', () => {
-            document.getElementById('customer-address').value = chip.getAttribute('data-address');
+            const addr = chip.getAttribute('data-address');
+            document.getElementById('customer-address').value = addr;
+            activeTrackingAddress = addr;
+            const office = getOfficeCoordinates(addr);
+            activeRemainingMeters = calculateDistanceMeters(26.8504, 80.9972, office.lat, office.lng);
+            activeRiderLatLng = [26.8504, 80.9972];
+            updateVisitMapDeliveryTracking(activeTrackingAddress, activeTrackingStage, activeRiderLatLng, activeRemainingMeters);
           });
         });
+
+        const custAddrInput = document.getElementById('customer-address');
+        if (custAddrInput) {
+          custAddrInput.addEventListener('input', () => {
+            const val = custAddrInput.value.trim();
+            if (val.length >= 3) {
+              activeTrackingAddress = val;
+              const office = getOfficeCoordinates(val);
+              activeRemainingMeters = calculateDistanceMeters(26.8504, 80.9972, office.lat, office.lng);
+              activeRiderLatLng = [26.8504, 80.9972];
+              updateVisitMapDeliveryTracking(activeTrackingAddress, activeTrackingStage, activeRiderLatLng, activeRemainingMeters);
+            }
+          });
+        }
         document.querySelectorAll('.note-chip[data-note]').forEach((chip) => {
           chip.addEventListener('click', () => {
             const noteInput = document.getElementById('customer-note');
@@ -2539,6 +3252,15 @@
           loyaltyGotItBtn.addEventListener('click', () => {
             document.getElementById('loyalty-modal').classList.remove('open');
             switchPage('menu');
+          });
+        }
+        const demoPtsBtn = document.getElementById('loyalty-demo-pts-btn');
+        if (demoPtsBtn) {
+          demoPtsBtn.addEventListener('click', () => {
+            loyaltyPoints += 25;
+            saveJson(STORAGE_KEYS.loyalty, loyaltyPoints);
+            renderLoyaltyHeader();
+            showToast(t('Added +25 Demo Loyalty Pts!', '+25 डेमो पॉइंट्स जोड़े गए!'), '⭐');
           });
         }
         const loyaltyModal = document.getElementById('loyalty-modal');
@@ -2584,7 +3306,7 @@
             pendingOfflineOrder = { orderId, mode: data.mode, total: totals.total, receipt, whatsappUrl: lastWhatsAppUrl, savedAt: Date.now() };
             saveJson(STORAGE_KEYS.pendingOfflineOrder, pendingOfflineOrder);
             renderOfflineOrderBanner();
-            startLiveTracking(orderId, data.mode, receipt, true);
+            startLiveTracking(orderId, data.mode, receipt, true, data.address);
             showToast(t('Offline! Order #' + orderId + ' cached until online.', 'ऑफ़लाइन! ऑर्डर #' + orderId + ' सेव किया गया।'), '📡');
             return;
           }
@@ -2592,7 +3314,7 @@
           pendingOfflineOrder = null;
           saveJson(STORAGE_KEYS.pendingOfflineOrder, null);
           renderOfflineOrderBanner();
-          startLiveTracking(orderId, data.mode, receipt, false);
+          startLiveTracking(orderId, data.mode, receipt, false, data.address);
 
           const popup = window.open(lastWhatsAppUrl, '_blank', 'noopener');
           if (!popup) setTimeout(() => { window.location.href = lastWhatsAppUrl; }, 550);
@@ -2606,6 +3328,14 @@
           const popup = window.open(lastWhatsAppUrl, '_blank', 'noopener');
           if (!popup) window.location.href = lastWhatsAppUrl;
         });
+
+        const viewStallMapBtn = document.getElementById('tracking-view-stall-map-btn');
+        if (viewStallMapBtn) {
+          viewStallMapBtn.addEventListener('click', () => {
+            closeCheckoutModal();
+            switchPage('visit');
+          });
+        }
 
         document.getElementById('tracking-new-order-btn').addEventListener('click', () => {
           closeCheckoutModal(); switchPage('menu');
@@ -2629,21 +3359,76 @@
         }
       }
 
+      const LOYALTY_REWARDS = [
+        { id: 'reward_butter', pts: 50, name: 'Extra Amul Butter Cube', nameHi: 'एक्स्ट्रा अमूल बटर क्यूब', icon: '🧈', desc: 'Real Amul butter melted on hot eggs', note: 'Free Amul Butter Cube (Redeemed 50 Pts)' },
+        { id: 'reward_packing', pts: 75, name: 'Free Foil Packing & Chutney', nameHi: 'फ़्री फ़ॉइल पैकिंग व हरी चटनी', icon: '📦', desc: 'Saves packaging charge on delivery', note: 'Free Foil Packing (Redeemed 75 Pts)' },
+        { id: 'reward_boiled', pts: 100, name: 'Free Boiled Egg Plate (2 Eggs)', nameHi: 'फ़्री 2 उबले अंडे (चाट मसाला)', icon: '🥚', desc: '12g protein plate with black pepper & chutney', note: 'Free Boiled Egg Plate (Redeemed 100 Pts)' },
+        { id: 'reward_omelette', pts: 150, name: 'Free Single Egg Amul Omelette', nameHi: 'फ़्री सिंगल एग अमूल ऑमलेट', icon: '🍳', desc: 'Fluffy tawa omelette with onion & green chilli', note: 'Free Single Egg Omelette (Redeemed 150 Pts)' }
+      ];
+
+      function renderLoyaltyModal() {
+        const container = document.getElementById('loyalty-rewards-container');
+        if (!container) return;
+        container.innerHTML = LOYALTY_REWARDS.map((r) => {
+          const canRedeem = loyaltyPoints >= r.pts;
+          const diff = r.pts - loyaltyPoints;
+          const title = t(r.name, r.nameHi);
+          return `
+            <div class="loyalty-reward-item ${canRedeem ? 'can-redeem' : ''}">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:1.3rem;">${r.icon}</span>
+                <div>
+                  <div style="font-size:0.78rem; font-weight:800; color:var(--text-primary);">${escapeHtml(title)}</div>
+                  <div style="font-size:0.68rem; color:var(--text-secondary);">${escapeHtml(r.desc)}</div>
+                  <div style="font-size:0.68rem; font-weight:700; color:var(--gold-dark); margin-top:2px;">Cost: ${r.pts} Points</div>
+                </div>
+              </div>
+              <div>
+                ${canRedeem
+                  ? `<button type="button" class="btn-redeem" data-redeem-id="${r.id}" data-en="Redeem" data-hi="रिडीम करें">Redeem</button>`
+                  : `<button type="button" class="btn-redeem" disabled style="opacity:0.6; font-size:0.65rem;">Need ${diff} Pts</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-redeem-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const rid = btn.getAttribute('data-redeem-id');
+            const reward = LOYALTY_REWARDS.find((item) => item.id === rid);
+            if (!reward || loyaltyPoints < reward.pts) return;
+            loyaltyPoints -= reward.pts;
+            saveJson(STORAGE_KEYS.loyalty, loyaltyPoints);
+            const noteInput = document.getElementById('customer-note');
+            if (noteInput) {
+              noteInput.value = (noteInput.value ? noteInput.value + ', ' : '') + reward.note;
+            }
+            renderLoyaltyHeader();
+            showToast(t(`Redeemed ${reward.name}! Added to note.`, `${reward.nameHi} रिडीम हो गया!`), '🎁');
+          });
+        });
+      }
+
       function renderLoyaltyHeader() {
         const numEl = document.getElementById('loyalty-pts-num');
         const modalNumEl = document.getElementById('loyalty-modal-pts');
         const fillEl = document.getElementById('loyalty-progress-fill');
+        const miniFillEl = document.getElementById('loyalty-header-mini-fill');
         const textEl = document.getElementById('loyalty-tier-progress-text');
         if (numEl) numEl.textContent = loyaltyPoints;
         if (modalNumEl) modalNumEl.textContent = loyaltyPoints;
-        const progressPct = Math.min(100, loyaltyPoints % 100);
+        const nextTier = loyaltyPoints < 50 ? 50 : (loyaltyPoints < 75 ? 75 : (loyaltyPoints < 100 ? 100 : (loyaltyPoints < 150 ? 150 : 200)));
+        const progressPct = Math.min(100, Math.round((loyaltyPoints / nextTier) * 100));
         if (fillEl) fillEl.style.width = progressPct + '%';
+        if (miniFillEl) miniFillEl.style.width = progressPct + '%';
         if (textEl) {
           textEl.textContent = t(
-            `${loyaltyPoints % 100} / 100 Pts to next Free Reward`,
-            `अगले फ़्री रिवार्ड के लिए ${loyaltyPoints % 100} / 100 पॉइंट्स`
+            `${loyaltyPoints} / ${nextTier} Pts to next Free Reward`,
+            `अगले फ़्री रिवार्ड के लिए ${loyaltyPoints} / ${nextTier} पॉइंट्स`
           );
         }
+        renderLoyaltyModal();
       }
 
       function copyToClipboard(text, successMsg) {
